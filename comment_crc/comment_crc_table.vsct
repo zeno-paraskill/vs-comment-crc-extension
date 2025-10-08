@@ -60,6 +60,18 @@
 				<ButtonText>Create Inline Comment CRC</ButtonText>
 			</Strings>
 		</Button>
+		<Button guid="guidhellowporldPackageCmdSet" id="renew_InlineCommandId" priority="0x0102" type="Button">
+			<Parent guid="guidhellowporldPackageCmdSet" id="MyEditorMenuGroup" />
+			<Strings>
+				<ButtonText>Renew Inline Comment CRC</ButtonText>
+			</Strings>
+		</Button>
+		<Button guid="guidhellowporldPackageCmdSet" id="crate_block_CommandId" priority="0x0103" type="Button">
+			<Parent guid="guidhellowporldPackageCmdSet" id="MyEditorMenuGroup" />
+			<Strings>
+				<ButtonText>Create Block Comment CRC</ButtonText>
+			</Strings>
+		</Button>
     </Buttons>
 
     <!--The bitmaps section is used to define the bitmaps that are used for the commands.-->
@@ -79,6 +91,8 @@
 		<IDSymbol name="MyEditorMenuGroup" value="0x1030" />
 		<IDSymbol name="verify_command_id" value="0x0101" />
 		<IDSymbol name="CreateInlineCommandId" value="0x0102" />
+		<IDSymbol name="renew_InlineCommandId" value="0x0103" />
+		<IDSymbol name="crate_block_CommandId" value="0x0104" />
       <IDSymbol name="HelloCommandId" value="0x0100" />
     </GuidSymbol>
 

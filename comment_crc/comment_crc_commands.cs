@@ -24,6 +24,8 @@ namespace comment_crc
         public const int CommandId = 0x0100;
         public const int verify_command_id = 0x0101;
         public const int CreateInlineCommandId = 0x0102;
+        public const int RenewInlineCommandId = 0x0103;
+        public const int create_block_CommandId = 0x0104;
 
         /// <summary>
         /// Command menu group (command set GUID).
@@ -57,6 +59,14 @@ namespace comment_crc
             var create_inline_cmd_id = new CommandID(CommandSet, CreateInlineCommandId);
             var create_inline_menu_item = new MenuCommand(this.ExecuteCreateInline, create_inline_cmd_id);
             commandService.AddCommand(create_inline_menu_item);
+
+            var renew_inline_cmd_id = new CommandID(CommandSet, RenewInlineCommandId);
+            var renew_inline_menu_item = new MenuCommand(this.ExecuteRenewInline, renew_inline_cmd_id);
+            commandService.AddCommand(renew_inline_menu_item);
+
+            var create_block_cmd_id = new CommandID(CommandSet, create_block_CommandId);
+            var create_block_menu_item = new MenuCommand(this.Execute_create_block, create_block_cmd_id);
+            commandService.AddCommand(create_block_menu_item);
         }
 
         /// <summary>
@@ -315,9 +325,145 @@ namespace comment_crc
         }
 
 
+        private void ExecuteRenewInline(object sender, EventArgs e)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+
+            var dte = (EnvDTE.DTE)Microsoft.VisualStudio.Shell.Package.GetGlobalService(typeof(EnvDTE.DTE));
+            string filePath = dte?.ActiveDocument?.FullName;
+
+            if (string.IsNullOrEmpty(filePath))
+            {
+                // Toast (non-modal) — assumes ShowToast exists as in prior snippets
+                ShowToast("No active document detected.", OLEMSGICON.OLEMSGICON_WARNING);
+                return;
+            }
+
+            int lineNumber = -1;
+            try
+            {
+                var sel = (EnvDTE.TextSelection)dte.ActiveDocument.Selection;
+                lineNumber = sel.ActivePoint.Line; // 1-based
+            }
+            catch
+            {
+                lineNumber = -1;
+            }
+
+            string args = $"renew_inline_comment_crc \"{filePath}\" {lineNumber}";
+
+            try
+            {
+                var psi = new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = exePath,
+                    Arguments = args,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    WorkingDirectory = System.IO.Path.GetDirectoryName(filePath)
+                };
+
+                using (var process = System.Diagnostics.Process.Start(psi))
+                {
+                    string stdout = process.StandardOutput.ReadToEnd();
+                    string stderr = process.StandardError.ReadToEnd();
+                    process.WaitForExit();
+
+                    // Log full details to your Output pane (assumes WriteOutput helper from earlier)
+                    string message = string.IsNullOrWhiteSpace(stdout) ? "(no output)" : stdout.Trim();
+                    if (!string.IsNullOrWhiteSpace(stderr))
+                        message += "\n\nErrors:\n" + stderr.Trim();
+
+                    ShowToast(message, process.ExitCode == 0 ? OLEMSGICON.OLEMSGICON_INFO : OLEMSGICON.OLEMSGICON_WARNING);
+
+                    // Optional: reload the file from disk if your tool modified it
+                    // try { dte.ExecuteCommand("File.ReloadFromDisk"); } catch { /* ignore */ }
+                }
+            }
+            catch (Exception ex)
+            {
+                VsShellUtilities.ShowMessageBox(
+                    this.package,
+                    $"Error running comment_crc.exe:\n{ex.Message}",
+                    "Renew Inline Comment CRC",
+                    OLEMSGICON.OLEMSGICON_CRITICAL,
+                    OLEMSGBUTTON.OLEMSGBUTTON_OK,
+                    OLEMSGDEFBUTTON.OLEMSGDEFBUTTON_FIRST);
+            }
+        }
 
 
 
+        private void Execute_create_block(object sender, EventArgs e)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+
+            var dte = (EnvDTE.DTE)Microsoft.VisualStudio.Shell.Package.GetGlobalService(typeof(EnvDTE.DTE));
+            string filePath = dte?.ActiveDocument?.FullName;
+
+            if (string.IsNullOrEmpty(filePath))
+            {
+                // Toast (non-modal) — assumes ShowToast exists as in prior snippets
+                ShowToast("No active document detected.", OLEMSGICON.OLEMSGICON_WARNING);
+                return;
+            }
+
+            int lineNumber = -1;
+            try
+            {
+                var sel = (EnvDTE.TextSelection)dte.ActiveDocument.Selection;
+                lineNumber = sel.ActivePoint.Line; // 1-based
+            }
+            catch
+            {
+                lineNumber = -1;
+            }
+
+            string args = $"create_block_comment_crc  \"{filePath}\" {lineNumber}";
+
+            try
+            {
+                var psi = new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = exePath,
+                    Arguments = args,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    WorkingDirectory = System.IO.Path.GetDirectoryName(filePath)
+                };
+
+                using (var process = System.Diagnostics.Process.Start(psi))
+                {
+                    string stdout = process.StandardOutput.ReadToEnd();
+                    string stderr = process.StandardError.ReadToEnd();
+                    process.WaitForExit();
+
+                    // Log full details to your Output pane (assumes WriteOutput helper from earlier)
+                    string message = string.IsNullOrWhiteSpace(stdout) ? "(no output)" : stdout.Trim();
+                    if (!string.IsNullOrWhiteSpace(stderr))
+                        message += "\n\nErrors:\n" + stderr.Trim();
+
+                    ShowToast(message, process.ExitCode == 0 ? OLEMSGICON.OLEMSGICON_INFO : OLEMSGICON.OLEMSGICON_WARNING);
+
+                    // Optional: reload the file from disk if your tool modified it
+                    // try { dte.ExecuteCommand("File.ReloadFromDisk"); } catch { /* ignore */ }
+                }
+            }
+            catch (Exception ex)
+            {
+                VsShellUtilities.ShowMessageBox(
+                    this.package,
+                    $"Error running comment_crc.exe:\n{ex.Message}",
+                    "Create Block Comment CRC",
+                    OLEMSGICON.OLEMSGICON_CRITICAL,
+                    OLEMSGBUTTON.OLEMSGBUTTON_OK,
+                    OLEMSGDEFBUTTON.OLEMSGDEFBUTTON_FIRST);
+            }
+        }
 
 
 
