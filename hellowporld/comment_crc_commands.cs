@@ -50,6 +50,10 @@ namespace comment_crc
             var verify_cmd_id = new CommandID(CommandSet, verify_command_id);
             var verify_menu_item = new MenuCommand(this.ExecuteVerify, verify_cmd_id);
             commandService.AddCommand(verify_menu_item);
+
+            var create_inline_cmd_id = new CommandID(CommandSet, CreateInlineCommandId);
+            var create_inline_menu_item = new MenuCommand(this.ExecuteCreateInline, create_inline_cmd_id);
+            commandService.AddCommand(create_inline_menu_item);
         }
 
         /// <summary>
@@ -121,6 +125,11 @@ namespace comment_crc
         }
 
 
+
+
+        string exePath = @"C:\Users\Zeno\Documents\projects 2\comment crc\comment_crc.exe";
+
+
         private void ExecuteVerify(object sender, EventArgs e)
         {
             ThreadHelper.ThrowIfNotOnUIThread();
@@ -139,7 +148,6 @@ namespace comment_crc
             }
 
             // Launch your CRC tool
-            string exePath = @"C:\Users\Zeno\Documents\projects 2\comment crc\comment_crc.exe";
 
             try
             {
@@ -168,14 +176,6 @@ namespace comment_crc
 
                     if (string.IsNullOrWhiteSpace(message))
                         message = "CRC verification completed (no output).";
-
-                    VsShellUtilities.ShowMessageBox(
-                        this.package,
-                        message,
-                        "Verify Comment CRC",
-                        process.ExitCode == 0 ? OLEMSGICON.OLEMSGICON_INFO : OLEMSGICON.OLEMSGICON_WARNING,
-                        OLEMSGBUTTON.OLEMSGBUTTON_OK,
-                        OLEMSGDEFBUTTON.OLEMSGDEFBUTTON_FIRST);
                 }
             }
             catch (Exception ex)
@@ -192,6 +192,65 @@ namespace comment_crc
 
 
 
+
+        private void ExecuteCreateInline(object sender, EventArgs e)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+
+            var dte = (EnvDTE.DTE)Package.GetGlobalService(typeof(EnvDTE.DTE));
+            string filePath = dte?.ActiveDocument?.FullName;
+            int lineNumber = ((EnvDTE.TextSelection)dte.ActiveDocument.Selection).ActivePoint.Line;
+
+
+            if (string.IsNullOrEmpty(filePath))
+            {
+                VsShellUtilities.ShowMessageBox(
+                    this.package,
+                    "No active document detected.",
+                    "Create Inline Comment CRC",
+                    OLEMSGICON.OLEMSGICON_WARNING,
+                    OLEMSGBUTTON.OLEMSGBUTTON_OK,
+                    OLEMSGDEFBUTTON.OLEMSGDEFBUTTON_FIRST);
+                return;
+            }
+
+            try
+            {
+                var psi = new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = exePath,
+                    Arguments = $"create_inline_comment_crc \"{filePath}\" {lineNumber}",
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    WorkingDirectory = System.IO.Path.GetDirectoryName(filePath)
+                };
+
+                using (var process = System.Diagnostics.Process.Start(psi))
+                {
+                    string stdout = process.StandardOutput.ReadToEnd();
+                    string stderr = process.StandardError.ReadToEnd();
+                    process.WaitForExit();
+
+                    string message = string.IsNullOrWhiteSpace(stdout) ? "(no output)" : stdout.Trim();
+                    if (!string.IsNullOrWhiteSpace(stderr))
+                        message += "\n\nErrors:\n" + stderr.Trim();
+
+
+                }
+            }
+            catch (Exception ex)
+            {
+                VsShellUtilities.ShowMessageBox(
+                    this.package,
+                    $"Error running comment_crc.exe:\n{ex.Message}",
+                    "Create Inline Comment CRC",
+                    OLEMSGICON.OLEMSGICON_CRITICAL,
+                    OLEMSGBUTTON.OLEMSGBUTTON_OK,
+                    OLEMSGDEFBUTTON.OLEMSGDEFBUTTON_FIRST);
+            }
+        }
 
 
 
