@@ -1,6 +1,9 @@
-﻿using Microsoft.VisualStudio.Shell;
+﻿using Microsoft.VisualStudio.Imaging;
+using Microsoft.VisualStudio.Imaging.Interop;
+using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Shell.Interop;
 using System;
+using System.Collections.Generic;
 using System.ComponentModel.Design;
 using System.Diagnostics;
 using System.Globalization;
@@ -130,6 +133,61 @@ namespace comment_crc
         string exePath = @"C:\Users\Zeno\Documents\projects 2\comment crc\comment_crc.exe";
 
 
+
+
+
+
+
+        private void ShowToast(string message, OLEMSGICON iconType = OLEMSGICON.OLEMSGICON_INFO)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+
+            // Get the InfoBar factory
+            var infoBarFactory = Package.GetGlobalService(typeof(SVsInfoBarUIFactory)) as IVsInfoBarUIFactory;
+            if (infoBarFactory == null)
+                return;
+
+            // Prepare text span
+            var textSpans = new InfoBarTextSpan[] { new InfoBarTextSpan(message) };
+            var actionItems = new List<InfoBarActionItem>();
+
+            // Select icon based on type
+            ImageMoniker moniker;
+            switch (iconType)
+            {
+                case OLEMSGICON.OLEMSGICON_CRITICAL:
+                    moniker = KnownMonikers.StatusError;
+                    break;
+                case OLEMSGICON.OLEMSGICON_WARNING:
+                    moniker = KnownMonikers.StatusWarning;
+                    break;
+                default:
+                    moniker = KnownMonikers.StatusInformation;
+                    break;
+            }
+
+            // Create InfoBar model
+            var model = new InfoBarModel(textSpans, actionItems, moniker, true);
+
+            // Get shell UI hierarchy root (the main window)
+            var shell = Package.GetGlobalService(typeof(SVsShell)) as IVsShell;
+            if (shell is IVsWindowFrame frame)
+            {
+                var infoBarHost = frame as IVsInfoBarHost;
+                if (infoBarHost != null)
+                {
+                    var infoBarUIElement = infoBarFactory.CreateInfoBar(model);
+                    infoBarHost.AddInfoBar(infoBarUIElement);
+                    return;
+                }
+            }
+
+            // Fallback: write to status bar if InfoBar not available
+            var status = (IVsStatusbar)Package.GetGlobalService(typeof(SVsStatusbar));
+            status?.SetText(message);
+        }
+
+
         private void ExecuteVerify(object sender, EventArgs e)
         {
             ThreadHelper.ThrowIfNotOnUIThread();
@@ -176,6 +234,9 @@ namespace comment_crc
 
                     if (string.IsNullOrWhiteSpace(message))
                         message = "CRC verification completed (no output).";
+
+                    ShowToast(message,process.ExitCode == 0 ? OLEMSGICON.OLEMSGICON_INFO : OLEMSGICON.OLEMSGICON_WARNING);
+
                 }
             }
             catch (Exception ex)
@@ -237,6 +298,7 @@ namespace comment_crc
                     if (!string.IsNullOrWhiteSpace(stderr))
                         message += "\n\nErrors:\n" + stderr.Trim();
 
+                    ShowToast(message, process.ExitCode == 0 ? OLEMSGICON.OLEMSGICON_INFO : OLEMSGICON.OLEMSGICON_WARNING);
 
                 }
             }
